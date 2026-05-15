@@ -3,7 +3,7 @@
 import os
 import logging
 import asyncio
-from typing import Any, Dict, Optional
+from typing import Annotated, Any, Dict, Optional
 import json
 from concurrent.futures import ThreadPoolExecutor
 
@@ -144,7 +144,14 @@ def check_auth_status() -> str:
 
 @mcp.tool(annotations={"readOnlyHint": True})
 def debug_session_loading() -> str:
-    """Debug keyring session loading issues."""
+    """Debug keyring session loading issues. Gated behind MCP_DEBUG=1 — returns
+    a gating message unless the env var is set (keeps Python tracebacks off the
+    production tool surface)."""
+    if os.getenv("MCP_DEBUG") != "1":
+        return (
+            "debug_session_loading is gated — set MCP_DEBUG=1 in the "
+            "claude_desktop_config.json env block (or run-with-op.sh) to enable."
+        )
     try:
         # Check keyring access
         token = secure_session.load_token()
@@ -198,8 +205,8 @@ def get_accounts() -> str:
 
 @mcp.tool(annotations={"readOnlyHint": True})
 def get_transactions(
-    limit: int = 100,
-    offset: int = 0,
+    limit: Annotated[int, Field(ge=1, le=500)] = 100,
+    offset: Annotated[int, Field(ge=0)] = 0,
     start_date: Optional[str] = None,
     end_date: Optional[str] = None,
     account_id: Optional[str] = None,
@@ -386,7 +393,7 @@ def get_account_holdings(account_id: str) -> str:
 
 @mcp.tool(annotations={"destructiveHint": False, "idempotentHint": False})
 def create_transaction(
-    date: str,
+    date: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")],
     account_id: str,
     amount: float,
     merchant_name: str,
@@ -441,7 +448,7 @@ def update_transaction(
     merchant_name: Optional[str] = None,
     goal_id: Optional[str] = None,
     amount: Optional[float] = None,
-    date: Optional[str] = None,
+    date: Annotated[Optional[str], Field(pattern=r"^\d{4}-\d{2}-\d{2}$")] = None,
     hide_from_reports: Optional[bool] = None,
     needs_review: Optional[bool] = None,
     notes: Optional[str] = None,
@@ -665,7 +672,10 @@ def add_transaction_tag(transaction_id: str, tag_id: str) -> str:
 
 
 @mcp.tool(annotations={"destructiveHint": False, "idempotentHint": False})
-def create_transaction_tag(name: str, color: str) -> str:
+def create_transaction_tag(
+    name: str,
+    color: Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")],
+) -> str:
     """
     Create a new transaction tag.
 
@@ -686,6 +696,9 @@ def create_transaction_tag(name: str, color: str) -> str:
         return f"Error creating transaction tag: {str(e)}"
 
 
+# NOTE: Redundant with update_transaction(category_id=...). Kept to avoid conflict
+# on next `git pull` (upstream added it in ade9edc). Remove once fork-tracking
+# strategy is settled (Ricardo migrating to private-repo MCP layout, 2026-05-15).
 @mcp.tool(annotations={"destructiveHint": True, "idempotentHint": False})
 def categorize_transaction(transaction_id: str, category_id: str) -> str:
     """
