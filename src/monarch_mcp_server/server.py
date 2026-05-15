@@ -22,7 +22,18 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 
 # Initialize FastMCP server
-mcp = FastMCP("Monarch Money MCP Server")
+mcp = FastMCP(
+    "Monarch Money MCP Server",
+    instructions=(
+        "Monarch Money personal-finance access. Transaction amount convention: "
+        "POSITIVE = income, NEGATIVE = expenses. Dates everywhere must be YYYY-MM-DD. "
+        "Sessions last weeks; if a tool returns 'Authentication needed' or 'invalid session', "
+        "the operator must re-run bootstrap_login.py (re-authenticates from 1Password + MFA, "
+        "refreshes the macOS Keychain session) — the env-var fallback can't handle MFA. "
+        "refresh_accounts is slow and triggers external requests to financial institutions; "
+        "use sparingly."
+    ),
+)
 
 
 def run_async(coro: Any) -> Any:
@@ -83,7 +94,7 @@ async def get_monarch_client() -> MonarchMoney:
     raise RuntimeError("🔐 Authentication needed! Run: python login_setup.py")
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def setup_authentication() -> str:
     """Get instructions for setting up secure authentication with Monarch Money."""
     return """🔐 Monarch Money - One-Time Setup
@@ -107,7 +118,7 @@ def setup_authentication() -> str:
 ✅ All credentials stay secure in terminal"""
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def check_auth_status() -> str:
     """Check if already authenticated with Monarch Money."""
     try:
@@ -131,7 +142,7 @@ def check_auth_status() -> str:
         return f"Error checking auth status: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def debug_session_loading() -> str:
     """Debug keyring session loading issues."""
     try:
@@ -148,7 +159,7 @@ def debug_session_loading() -> str:
         return f"❌ Keyring access failed:\nError: {str(e)}\nType: {type(e)}\nTraceback:\n{error_details}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_accounts() -> str:
     """Get all financial accounts from Monarch Money."""
     try:
@@ -185,7 +196,7 @@ def get_accounts() -> str:
         return f"Error getting accounts: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_transactions(
     limit: int = 100,
     offset: int = 0,
@@ -294,7 +305,7 @@ def get_transactions(
         return f"Error getting transactions: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_budgets(
     start_date: Optional[str] = None, end_date: Optional[str] = None
 ) -> str:
@@ -319,7 +330,7 @@ def get_budgets(
         return f"Error getting budgets: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_cashflow(
     start_date: Optional[str] = None, end_date: Optional[str] = None
 ) -> str:
@@ -351,7 +362,7 @@ def get_cashflow(
         return f"Error getting cashflow: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_account_holdings(account_id: str) -> str:
     """
     Get investment holdings for a specific account.
@@ -373,7 +384,7 @@ def get_account_holdings(account_id: str) -> str:
         return f"Error getting account holdings: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"destructiveHint": False, "idempotentHint": False})
 def create_transaction(
     date: str,
     account_id: str,
@@ -423,7 +434,7 @@ def create_transaction(
         return f"Error creating transaction: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"destructiveHint": True, "idempotentHint": False})
 def update_transaction(
     transaction_id: str,
     category_id: Optional[str] = None,
@@ -483,7 +494,7 @@ def update_transaction(
         return f"Error updating transaction: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_transaction_categories() -> str:
     """Get all available transaction categories from Monarch Money."""
     try:
@@ -512,7 +523,7 @@ def get_transaction_categories() -> str:
         return f"Error getting transaction categories: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_transaction_category_groups() -> str:
     """Get all transaction category groups (parent groupings for categories)."""
     try:
@@ -532,7 +543,7 @@ def get_transaction_category_groups() -> str:
         return f"Error getting transaction category groups: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"destructiveHint": False, "idempotentHint": False})
 def create_transaction_category(
     group_id: str,
     transaction_category_name: str,
@@ -573,7 +584,7 @@ def create_transaction_category(
         return f"Error creating transaction category: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"readOnlyHint": True})
 def get_transaction_tags() -> str:
     """Get all available transaction tags from Monarch Money."""
     try:
@@ -600,7 +611,7 @@ def get_transaction_tags() -> str:
         return f"Error getting transaction tags: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"destructiveHint": True, "idempotentHint": False})
 def set_transaction_tags(transaction_id: str, tag_ids: list[str]) -> str:
     """
     Set the tags on a transaction (replaces existing tags).
@@ -624,7 +635,7 @@ def set_transaction_tags(transaction_id: str, tag_ids: list[str]) -> str:
         return f"Error setting transaction tags: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"destructiveHint": False, "idempotentHint": False})
 def add_transaction_tag(transaction_id: str, tag_id: str) -> str:
     """
     Add a tag to a transaction, preserving any tags already on it.
@@ -653,7 +664,7 @@ def add_transaction_tag(transaction_id: str, tag_id: str) -> str:
         return f"Error adding transaction tag: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"destructiveHint": False, "idempotentHint": False})
 def create_transaction_tag(name: str, color: str) -> str:
     """
     Create a new transaction tag.
@@ -675,7 +686,7 @@ def create_transaction_tag(name: str, color: str) -> str:
         return f"Error creating transaction tag: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"destructiveHint": True, "idempotentHint": False})
 def categorize_transaction(transaction_id: str, category_id: str) -> str:
     """
     Assign a category to a transaction.
@@ -699,7 +710,7 @@ def categorize_transaction(transaction_id: str, category_id: str) -> str:
         return f"Error categorizing transaction: {str(e)}"
 
 
-@mcp.tool()
+@mcp.tool(annotations={"openWorldHint": True})
 def refresh_accounts() -> str:
     """Request account data refresh from financial institutions."""
     try:

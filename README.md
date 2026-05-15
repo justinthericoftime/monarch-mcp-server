@@ -1,3 +1,7 @@
+> **NOTICE — Ricardo-local fork:** This copy has Ricardo-specific modifications.
+> For the actual install/auth/rotation procedures, see [`26-04-23_SETUP_NOTES.md`](./26-04-23_SETUP_NOTES.md).
+> The upstream README sections below describe the unforked install — do not follow them.
+
 [![MseeP.ai Security Assessment Badge](https://mseep.net/pr/robcerda-monarch-mcp-server-badge.png)](https://mseep.ai/app/robcerda-monarch-mcp-server)
 
 # Monarch Money MCP Server
