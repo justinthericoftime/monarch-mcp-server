@@ -24,33 +24,27 @@ _TOKEN_FILE = _TOKEN_DIR / "token"
 
 
 def _keyring_available() -> bool:
-    """Check whether a usable keyring backend is available."""
-    try:
-        import keyring
-        backend = keyring.get_keyring()
-        # The fail backend means no real backend was found
-        from keyrings.alt import file as _  # noqa: F401 – probe import
-        # If we get here, keyrings.alt is installed but may be the only option.
-        # Fall through and check the backend name.
-    except ImportError:
-        pass
+    """Check whether a usable keyring backend is available.
 
+    LOCAL PATCH (riccaporale, 2026-04-23): the upstream class-name heuristic
+    treats macOS's real backend (`keyring.backends.macOS.Keyring`) as unavailable
+    because both the real backend and the fail backend share the class name
+    `Keyring`. Replaced with a module-path filter plus a write/read probe,
+    which is correct by construction regardless of backend naming.
+    """
     try:
         import keyring
         backend = keyring.get_keyring()
-        backend_name = type(backend).__name__
-        # These backends indicate no real keyring is available
-        if backend_name in ("Keyring", "NullKeyring", "FailKeyring", "ChainerBackend"):
-            # ChainerBackend may wrap a real backend — try a round-trip test
-            if backend_name == "ChainerBackend":
-                try:
-                    keyring.set_password(KEYRING_SERVICE, "__probe__", "1")
-                    keyring.delete_password(KEYRING_SERVICE, "__probe__")
-                    return True
-                except Exception:
-                    return False
+        module = type(backend).__module__.lower()
+        if "fail" in module or "null" in module:
             return False
-        return True
+        try:
+            keyring.set_password(KEYRING_SERVICE, "__probe__", "1")
+            probed = keyring.get_password(KEYRING_SERVICE, "__probe__")
+            keyring.delete_password(KEYRING_SERVICE, "__probe__")
+            return probed == "1"
+        except Exception:
+            return False
     except Exception:
         return False
 
